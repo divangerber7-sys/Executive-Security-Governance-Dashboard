@@ -1,0 +1,692 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>GovEx — Compliance Intelligence Dashboard</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Syne:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg-primary: #ffffff;
+      --bg-secondary: #f5f5f3;
+      --bg-tertiary: #f0efeb;
+      --text-primary: #1a1a18;
+      --text-secondary: #5a5a57;
+      --text-tertiary: #9a9a96;
+      --border: rgba(0,0,0,0.10);
+      --border-med: rgba(0,0,0,0.16);
+      --radius-md: 8px;
+      --radius-lg: 12px;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg-primary: #1c1c1a; --bg-secondary: #252522; --bg-tertiary: #141412;
+        --text-primary: #f0efeb; --text-secondary: #a0a09b; --text-tertiary: #606059;
+        --border: rgba(255,255,255,0.10); --border-med: rgba(255,255,255,0.16);
+      }
+    }
+
+    body { font-family: 'Syne', sans-serif; background: var(--bg-tertiary); min-height: 100vh; color: var(--text-primary); }
+
+    .topbar { background: var(--bg-primary); border-bottom: 0.5px solid var(--border); padding: 14px 24px; display: flex; align-items: center; justify-content: space-between; position: sticky; top: 0; z-index: 100; }
+    .topbar-left { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; }
+    .logo-mark { width: 32px; height: 32px; background: #1a1a2e; border-radius: 8px; display: flex; align-items: center; justify-content: center; font-size: 13px; font-weight: 700; color: #7eb8f7; font-family: 'DM Mono', monospace; flex-shrink: 0; }
+    .brand { font-size: 15px; font-weight: 600; letter-spacing: -0.3px; white-space: nowrap; }
+    .brand span { color: var(--text-secondary); font-weight: 400; }
+    .nav-pills { display: flex; gap: 4px; flex-wrap: wrap; }
+    .nav-pill { padding: 5px 12px; border-radius: 6px; font-size: 12px; font-weight: 500; cursor: pointer; color: var(--text-secondary); border: none; background: transparent; transition: all 0.15s; font-family: 'Syne', sans-serif; }
+    .nav-pill.active { background: var(--bg-secondary); color: var(--text-primary); }
+    .nav-pill:hover { background: var(--bg-secondary); }
+    .topbar-right { display: flex; align-items: center; gap: 12px; flex-shrink: 0; }
+    .refresh-btn { padding: 6px 14px; border-radius: 6px; font-size: 12px; font-weight: 500; background: #1a1a2e; color: #7eb8f7; border: none; cursor: pointer; font-family: 'Syne', sans-serif; transition: opacity 0.15s; }
+    .refresh-btn:hover { opacity: 0.85; }
+    .as-of { font-size: 11px; color: var(--text-tertiary); font-family: 'DM Mono', monospace; white-space: nowrap; }
+
+    .main { padding: 20px 24px; display: flex; flex-direction: column; gap: 16px; max-width: 1700px; margin: 0 auto; }
+
+    /* RISK BANNER */
+    .risk-banner { background: linear-gradient(135deg, #1a1a2e 0%, #16213e 100%); border-radius: var(--radius-lg); padding: 24px 28px; display: grid; grid-template-columns: 1fr auto; gap: 24px; align-items: center; }
+    .risk-label { font-size: 11px; font-weight: 500; color: #7eb8f7; letter-spacing: 1px; text-transform: uppercase; margin-bottom: 6px; font-family: 'DM Mono', monospace; }
+    .risk-score { font-size: 60px; font-weight: 700; color: #ffffff; line-height: 1; letter-spacing: -2px; }
+    .risk-score span { font-size: 24px; font-weight: 400; color: rgba(255,255,255,0.4); }
+    .risk-status { display: flex; align-items: center; gap: 8px; margin-top: 10px; flex-wrap: wrap; }
+    .risk-badge { padding: 3px 10px; border-radius: 4px; font-size: 11px; font-weight: 600; background: rgba(34,197,94,0.2); color: #4ade80; font-family: 'DM Mono', monospace; }
+    .risk-delta { font-size: 12px; color: rgba(255,255,255,0.5); }
+    .score-rings { display: flex; gap: 14px; align-items: center; flex-wrap: wrap; }
+    .ring-wrap { text-align: center; }
+    .ring-label { font-size: 9px; color: rgba(255,255,255,0.4); margin-top: 5px; letter-spacing: 0.5px; text-transform: uppercase; font-family: 'DM Mono', monospace; }
+
+    /* KPI */
+    .kpi-row { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+    .kpi-card { background: var(--bg-primary); border: 0.5px solid var(--border); border-radius: 10px; padding: 16px 18px; }
+    .kpi-label { font-size: 11px; color: var(--text-secondary); margin-bottom: 8px; letter-spacing: 0.3px; }
+    .kpi-value { font-size: 28px; font-weight: 700; letter-spacing: -1px; line-height: 1; }
+    .kpi-sub { font-size: 11px; color: var(--text-tertiary); margin-top: 6px; font-family: 'DM Mono', monospace; }
+    .kpi-bar { height: 3px; background: var(--bg-secondary); border-radius: 2px; margin-top: 10px; }
+    .kpi-bar-fill { height: 3px; border-radius: 2px; }
+
+    /* PANELS */
+    .panel { background: var(--bg-primary); border: 0.5px solid var(--border); border-radius: 10px; overflow: hidden; }
+    .panel-header { padding: 14px 18px; border-bottom: 0.5px solid var(--border); display: flex; align-items: center; justify-content: space-between; }
+    .panel-title { font-size: 13px; font-weight: 600; }
+    .panel-action { font-size: 11px; color: #7eb8f7; cursor: pointer; font-family: 'DM Mono', monospace; }
+    .panel-body { padding: 14px 18px; }
+
+    /* GRIDS */
+    .grid-3 { display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap: 16px; }
+    .grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 16px; }
+    .grid-2-1 { display: grid; grid-template-columns: 2fr 1fr; gap: 16px; }
+
+    /* FRAMEWORK */
+    .framework-row { display: flex; align-items: center; gap: 10px; padding: 10px 0; border-bottom: 0.5px solid var(--border); }
+    .framework-row:last-child { border-bottom: none; padding-bottom: 0; }
+    .framework-name { font-size: 12px; font-weight: 500; flex: 1; }
+    .framework-pct { font-size: 12px; font-weight: 600; font-family: 'DM Mono', monospace; min-width: 38px; text-align: right; }
+    .fw-bar { flex: 2; height: 4px; background: var(--bg-secondary); border-radius: 2px; }
+    .fw-bar-fill { height: 4px; border-radius: 2px; }
+    .fw-status { width: 6px; height: 6px; border-radius: 50%; flex-shrink: 0; }
+
+    /* FINDINGS */
+    .finding-item { padding: 10px 0; border-bottom: 0.5px solid var(--border); display: flex; gap: 10px; align-items: flex-start; }
+    .finding-item:last-child { border-bottom: none; }
+    .sev-badge { padding: 2px 6px; border-radius: 4px; font-size: 10px; font-weight: 600; font-family: 'DM Mono', monospace; flex-shrink: 0; margin-top: 1px; }
+    .sev-crit { background: rgba(239,68,68,0.15); color: #f87171; }
+    .sev-high { background: rgba(249,115,22,0.15); color: #fb923c; }
+    .sev-med  { background: rgba(234,179,8,0.15); color: #facc15; }
+    .finding-text { font-size: 12px; color: var(--text-secondary); line-height: 1.5; }
+    .finding-meta { font-size: 10px; color: var(--text-tertiary); margin-top: 2px; font-family: 'DM Mono', monospace; }
+
+    /* CONTROLS */
+    .control-row { display: flex; align-items: center; gap: 8px; padding: 9px 0; border-bottom: 0.5px solid var(--border); }
+    .control-row:last-child { border-bottom: none; }
+    .ctrl-icon { width: 24px; height: 24px; border-radius: 6px; display: flex; align-items: center; justify-content: center; font-size: 11px; flex-shrink: 0; }
+    .ctrl-pass { background: rgba(34,197,94,0.12); color: #4ade80; }
+    .ctrl-fail { background: rgba(239,68,68,0.12); color: #f87171; }
+    .ctrl-warn { background: rgba(234,179,8,0.12); color: #facc15; }
+    .ctrl-name { font-size: 12px; flex: 1; }
+    .ctrl-tag  { font-size: 10px; color: var(--text-tertiary); font-family: 'DM Mono', monospace; }
+
+    /* RISK REGISTER */
+    .risk-item { display: flex; align-items: flex-start; gap: 10px; padding: 11px 0; border-bottom: 0.5px solid var(--border); }
+    .risk-item:last-child { border-bottom: none; }
+    .risk-num { font-size: 10px; font-weight: 600; color: var(--text-tertiary); font-family: 'DM Mono', monospace; min-width: 28px; margin-top: 2px; }
+    .risk-body { flex: 1; }
+    .risk-title { font-size: 12px; font-weight: 600; }
+    .risk-desc  { font-size: 11px; color: var(--text-secondary); margin-top: 2px; line-height: 1.45; }
+    .risk-chips { display: flex; gap: 5px; margin-top: 5px; flex-wrap: wrap; }
+    .chip { padding: 2px 7px; border-radius: 4px; font-size: 10px; font-weight: 600; font-family: 'DM Mono', monospace; }
+    .chip-red    { background: rgba(239,68,68,0.12); color: #f87171; }
+    .chip-orange { background: rgba(249,115,22,0.12); color: #fb923c; }
+    .chip-blue   { background: rgba(126,184,247,0.12); color: #7eb8f7; }
+    .chip-gray   { background: var(--bg-secondary); color: var(--text-secondary); }
+    .risk-score-pill { padding: 4px 8px; border-radius: 5px; font-size: 12px; font-weight: 700; font-family: 'DM Mono', monospace; flex-shrink: 0; min-width: 30px; text-align: center; }
+
+    /* VENDOR */
+    .vendor-stats { display: flex; gap: 8px; margin-bottom: 14px; }
+    .vendor-stat { flex: 1; border-radius: 8px; padding: 10px 12px; text-align: center; }
+    .vendor-stat-val { font-size: 22px; font-weight: 700; font-family: 'DM Mono', monospace; }
+    .vendor-stat-lbl { font-size: 10px; margin-top: 2px; font-family: 'DM Mono', monospace; }
+    .vendor-item { display: flex; align-items: center; gap: 10px; padding: 9px 0; border-bottom: 0.5px solid var(--border); }
+    .vendor-item:last-child { border-bottom: none; }
+    .vendor-logo { width: 28px; height: 28px; border-radius: 6px; background: var(--bg-secondary); display: flex; align-items: center; justify-content: center; font-size: 10px; font-weight: 700; color: var(--text-secondary); font-family: 'DM Mono', monospace; flex-shrink: 0; }
+    .vendor-name { font-size: 12px; font-weight: 500; }
+    .vendor-tier { font-size: 10px; color: var(--text-tertiary); font-family: 'DM Mono', monospace; }
+    .vendor-bar { height: 4px; background: var(--bg-secondary); border-radius: 2px; width: 60px; }
+    .vendor-bar-fill { height: 4px; border-radius: 2px; }
+    .vendor-score { font-size: 13px; font-weight: 700; font-family: 'DM Mono', monospace; min-width: 28px; text-align: right; }
+
+    /* CONTROL MAPPING */
+    .mapping-grid { display: grid; grid-template-columns: repeat(3,1fr); gap: 8px; margin-bottom: 14px; }
+    .mapping-cell { background: var(--bg-secondary); border-radius: 6px; padding: 10px 12px; }
+    .mapping-fw { font-size: 10px; color: var(--text-tertiary); font-family: 'DM Mono', monospace; margin-bottom: 4px; }
+    .mapping-count { font-size: 22px; font-weight: 700; line-height: 1; }
+    .mapping-sub { font-size: 10px; color: var(--text-tertiary); margin-top: 2px; }
+
+    /* COVERAGE */
+    .coverage-bar-row { display: flex; align-items: center; gap: 10px; padding: 8px 0; border-bottom: 0.5px solid var(--border); }
+    .coverage-bar-row:last-child { border-bottom: none; }
+    .coverage-domain { font-size: 12px; flex: 1; }
+    .coverage-pct-bar { flex: 2; height: 6px; background: var(--bg-secondary); border-radius: 3px; }
+    .coverage-pct-fill { height: 6px; border-radius: 3px; }
+    .coverage-pct-label { font-size: 11px; font-weight: 600; font-family: 'DM Mono', monospace; min-width: 36px; text-align: right; }
+
+    /* SCAN ROWS */
+    .scan-row { display: flex; align-items: center; justify-content: space-between; padding: 8px 0; border-bottom: 0.5px solid var(--border); font-size: 12px; }
+    .scan-row:last-child { border-bottom: none; }
+    .scan-name { color: var(--text-secondary); }
+    .scan-status { font-family: 'DM Mono', monospace; font-size: 11px; }
+
+    /* EVIDENCE */
+    .evidence-stats { display: flex; gap: 8px; margin-bottom: 14px; }
+    .evidence-stat { flex: 1; border-radius: 8px; padding: 10px; text-align: center; }
+    .evidence-stat-val { font-size: 20px; font-weight: 700; font-family: 'DM Mono', monospace; }
+    .evidence-stat-lbl { font-size: 10px; margin-top: 2px; font-family: 'DM Mono', monospace; }
+    .evidence-item { display: flex; align-items: center; gap: 10px; padding: 9px 0; border-bottom: 0.5px solid var(--border); }
+    .evidence-item:last-child { border-bottom: none; }
+    .evidence-icon { width: 28px; height: 28px; border-radius: 6px; display: flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 700; flex-shrink: 0; font-family: 'DM Mono', monospace; }
+    .ev-auto    { background: rgba(34,197,94,0.12); color: #4ade80; }
+    .ev-manual  { background: rgba(126,184,247,0.12); color: #7eb8f7; }
+    .ev-pending { background: rgba(234,179,8,0.12); color: #facc15; }
+    .ev-fail    { background: rgba(239,68,68,0.12); color: #f87171; }
+    .evidence-name { font-size: 12px; font-weight: 500; flex: 1; }
+    .evidence-meta { font-size: 10px; color: var(--text-tertiary); font-family: 'DM Mono', monospace; }
+    .evidence-age  { font-size: 10px; color: var(--text-tertiary); font-family: 'DM Mono', monospace; white-space: nowrap; }
+
+    /* TESTING FREQUENCY */
+    .freq-item { display: flex; align-items: center; gap: 10px; padding: 8px 0; border-bottom: 0.5px solid var(--border); }
+    .freq-item:last-child { border-bottom: none; }
+    .freq-name { font-size: 12px; flex: 1; }
+    .freq-badge { padding: 2px 7px; border-radius: 4px; font-size: 10px; font-weight: 600; font-family: 'DM Mono', monospace; white-space: nowrap; }
+    .freq-cont    { background: rgba(34,197,94,0.12); color: #4ade80; }
+    .freq-daily   { background: rgba(126,184,247,0.12); color: #7eb8f7; }
+    .freq-weekly  { background: rgba(234,179,8,0.12); color: #facc15; }
+    .freq-monthly { background: rgba(249,115,22,0.12); color: #fb923c; }
+    .freq-last { font-size: 10px; color: var(--text-tertiary); font-family: 'DM Mono', monospace; white-space: nowrap; }
+
+    /* DATA SOURCES */
+    .source-item { display: flex; align-items: center; gap: 10px; padding: 8px 0; border-bottom: 0.5px solid var(--border); }
+    .source-item:last-child { border-bottom: none; }
+    .source-dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
+    .source-name { font-size: 12px; flex: 1; }
+    .source-type { font-size: 10px; color: var(--text-tertiary); font-family: 'DM Mono', monospace; }
+    .source-status { font-size: 10px; font-weight: 600; font-family: 'DM Mono', monospace; }
+
+    /* AUTO COLLECTION */
+    .auto-stats { display: grid; grid-template-columns: repeat(3,1fr); gap: 8px; margin-bottom: 14px; }
+    .auto-stat { background: var(--bg-secondary); border-radius: 6px; padding: 10px 12px; text-align: center; }
+    .auto-stat-val { font-size: 22px; font-weight: 700; line-height: 1; }
+    .auto-stat-lbl { font-size: 10px; color: var(--text-tertiary); margin-top: 3px; font-family: 'DM Mono', monospace; }
+    .auto-integrations { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: 10px; }
+    .auto-int { border: 0.5px solid var(--border); border-radius: 8px; padding: 12px; }
+    .auto-int-header { display: flex; align-items: center; gap: 8px; margin-bottom: 7px; }
+    .auto-int-name { font-size: 12px; font-weight: 600; }
+    .auto-int-desc { font-size: 11px; color: var(--text-secondary); line-height: 1.45; }
+    .auto-int-count { font-size: 10px; margin-top: 6px; font-family: 'DM Mono', monospace; font-weight: 600; }
+
+    /* DONUT */
+    .donut-wrap { display: flex; align-items: center; gap: 16px; }
+    .donut-legend { flex: 1; }
+    .legend-item { display: flex; align-items: center; gap: 8px; padding: 5px 0; }
+    .legend-dot { width: 8px; height: 8px; border-radius: 2px; flex-shrink: 0; }
+    .legend-name { font-size: 12px; flex: 1; }
+    .legend-val  { font-size: 12px; font-weight: 600; font-family: 'DM Mono', monospace; }
+
+    /* CHART LEGEND */
+    .chart-legend { display: flex; gap: 16px; margin-bottom: 10px; font-size: 12px; color: var(--text-secondary); flex-wrap: wrap; }
+    .chart-legend span { display: flex; align-items: center; gap: 5px; }
+    .chart-legend .dot { width: 10px; height: 3px; border-radius: 2px; flex-shrink: 0; }
+
+    /* RESPONSIVE */
+    @media (max-width: 1200px) {
+      .auto-integrations { grid-template-columns: repeat(2,minmax(0,1fr)); }
+    }
+    @media (max-width: 1000px) {
+      .grid-3 { grid-template-columns: repeat(2,minmax(0,1fr)); }
+    }
+    @media (max-width: 800px) {
+      .grid-3, .grid-2, .grid-2-1 { grid-template-columns: 1fr; }
+      .kpi-row { grid-template-columns: repeat(2, minmax(0,1fr)); }
+      .risk-banner { grid-template-columns: 1fr; }
+      .mapping-grid { grid-template-columns: repeat(2,1fr); }
+      .auto-integrations { grid-template-columns: 1fr; }
+    }
+    @media (max-width: 540px) {
+      .kpi-row { grid-template-columns: 1fr; }
+      .topbar { flex-wrap: wrap; gap: 10px; }
+      .nav-pills { display: none; }
+      .main { padding: 12px; gap: 12px; }
+      .auto-stats { grid-template-columns: repeat(2,1fr); }
+      .vendor-stats { flex-wrap: wrap; }
+    }
+  </style>
+</head>
+<body>
+
+<div class="topbar">
+  <div class="topbar-left">
+    <div class="logo-mark">GX</div>
+    <div class="brand">GovEx <span>/ Compliance Intelligence</span></div>
+    <div class="nav-pills">
+      <button class="nav-pill active">Overview</button>
+      <button class="nav-pill">Frameworks</button>
+      <button class="nav-pill">Evidence</button>
+      <button class="nav-pill">Vendors</button>
+      <button class="nav-pill">Audit Log</button>
+    </div>
+  </div>
+  <div class="topbar-right">
+    <span class="as-of">Last sync: 02 Apr 2026 · 09:14 UTC</span>
+    <button class="refresh-btn">↻ Sync</button>
+  </div>
+</div>
+
+<div class="main">
+
+  <!-- ══ RISK BANNER ══ -->
+  <div class="risk-banner">
+    <div>
+      <div class="risk-label">Composite Risk Score</div>
+      <div class="risk-score">74<span>/100</span></div>
+      <div class="risk-status">
+        <span class="risk-badge">CONTROLLED</span>
+        <span class="risk-delta">▲ +3.2 pts from last quarter</span>
+      </div>
+    </div>
+    <div class="score-rings">
+      <div class="ring-wrap">
+        <svg width="74" height="74" viewBox="0 0 74 74">
+          <circle cx="37" cy="37" r="29" fill="none" stroke="rgba(255,255,255,0.08)" stroke-width="7"/>
+          <circle cx="37" cy="37" r="29" fill="none" stroke="#4ade80" stroke-width="7"
+            stroke-dasharray="182.2" stroke-dashoffset="31" stroke-linecap="round" transform="rotate(-90 37 37)"/>
+          <text x="37" y="42" text-anchor="middle" fill="#fff" font-size="12" font-weight="700" font-family="DM Mono, monospace">83%</text>
+        </svg>
+        <div class="ring-label">Controls</div>
+      </div>
+      <div class="ring-wrap">
+        <svg width="74" height="74" viewBox="0 0 74 74">
+          <circle cx="37" cy="37" r="29" fill="none" stroke="rgba(255,255,255,0.08)" stroke-width="7"/>
+          <circle cx="37" cy="37" r="29" fill="none" stroke="#fb923c" stroke-width="7"
+            stroke-dasharray="182.2" stroke-dashoffset="54.7" stroke-linecap="round" transform="rotate(-90 37 37)"/>
+          <text x="37" y="42" text-anchor="middle" fill="#fff" font-size="12" font-weight="700" font-family="DM Mono, monospace">70%</text>
+        </svg>
+        <div class="ring-label">Remediation</div>
+      </div>
+      <div class="ring-wrap">
+        <svg width="74" height="74" viewBox="0 0 74 74">
+          <circle cx="37" cy="37" r="29" fill="none" stroke="rgba(255,255,255,0.08)" stroke-width="7"/>
+          <circle cx="37" cy="37" r="29" fill="none" stroke="#7eb8f7" stroke-width="7"
+            stroke-dasharray="182.2" stroke-dashoffset="21.9" stroke-linecap="round" transform="rotate(-90 37 37)"/>
+          <text x="37" y="42" text-anchor="middle" fill="#fff" font-size="12" font-weight="700" font-family="DM Mono, monospace">88%</text>
+        </svg>
+        <div class="ring-label">Audit Ready</div>
+      </div>
+      <!-- NEW: Audit Readiness Indicator -->
+      <div class="ring-wrap">
+        <svg width="74" height="74" viewBox="0 0 74 74">
+          <circle cx="37" cy="37" r="29" fill="none" stroke="rgba(255,255,255,0.08)" stroke-width="7"/>
+          <!-- 79%: offset = 182.2*(1-0.79) = 38.3 -->
+          <circle cx="37" cy="37" r="29" fill="none" stroke="#c084fc" stroke-width="7"
+            stroke-dasharray="182.2" stroke-dashoffset="38.3" stroke-linecap="round" transform="rotate(-90 37 37)"/>
+          <text x="37" y="42" text-anchor="middle" fill="#fff" font-size="12" font-weight="700" font-family="DM Mono, monospace">79%</text>
+        </svg>
+        <div class="ring-label">Readiness</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ══ KPI ROW ══ -->
+  <div class="kpi-row">
+    <div class="kpi-card">
+      <div class="kpi-label">Open Findings</div>
+      <div class="kpi-value" style="color:#f87171;">24</div>
+      <div class="kpi-sub">↑ 4 new this week</div>
+      <div class="kpi-bar"><div class="kpi-bar-fill" style="width:62%;background:#f87171;"></div></div>
+    </div>
+    <div class="kpi-card">
+      <div class="kpi-label">Controls Passing</div>
+      <div class="kpi-value" style="color:#4ade80;">213</div>
+      <div class="kpi-sub">of 256 total controls</div>
+      <div class="kpi-bar"><div class="kpi-bar-fill" style="width:83%;background:#4ade80;"></div></div>
+    </div>
+    <div class="kpi-card">
+      <div class="kpi-label">Policies Due for Review</div>
+      <div class="kpi-value" style="color:#facc15;">7</div>
+      <div class="kpi-sub">3 overdue · 4 in 30 days</div>
+      <div class="kpi-bar"><div class="kpi-bar-fill" style="width:28%;background:#facc15;"></div></div>
+    </div>
+    <div class="kpi-card">
+      <div class="kpi-label">Vendor Risk Reviews</div>
+      <div class="kpi-value" style="color:#7eb8f7;">41</div>
+      <div class="kpi-sub">12 high-risk · 29 medium</div>
+      <div class="kpi-bar"><div class="kpi-bar-fill" style="width:68%;background:#7eb8f7;"></div></div>
+    </div>
+  </div>
+
+  <!-- ══ FRAMEWORK / FINDINGS / CONTROLS ══ -->
+  <div class="grid-3">
+    <div class="panel">
+      <div class="panel-header"><span class="panel-title">Framework Compliance</span><span class="panel-action">drill down ↗</span></div>
+      <div class="panel-body">
+        <div class="framework-row"><div class="fw-status" style="background:#4ade80;"></div><div class="framework-name">SOC 2 Type II</div><div class="fw-bar"><div class="fw-bar-fill" style="width:92%;background:#4ade80;"></div></div><div class="framework-pct" style="color:#4ade80;">92%</div></div>
+        <div class="framework-row"><div class="fw-status" style="background:#4ade80;"></div><div class="framework-name">ISO 27001</div><div class="fw-bar"><div class="fw-bar-fill" style="width:87%;background:#4ade80;"></div></div><div class="framework-pct" style="color:#4ade80;">87%</div></div>
+        <div class="framework-row"><div class="fw-status" style="background:#fb923c;"></div><div class="framework-name">NIST CSF 2.0</div><div class="fw-bar"><div class="fw-bar-fill" style="width:74%;background:#fb923c;"></div></div><div class="framework-pct" style="color:#fb923c;">74%</div></div>
+        <div class="framework-row"><div class="fw-status" style="background:#fb923c;"></div><div class="framework-name">GDPR</div><div class="fw-bar"><div class="fw-bar-fill" style="width:71%;background:#fb923c;"></div></div><div class="framework-pct" style="color:#fb923c;">71%</div></div>
+        <div class="framework-row"><div class="fw-status" style="background:#facc15;"></div><div class="framework-name">PCI DSS v4.0</div><div class="fw-bar"><div class="fw-bar-fill" style="width:63%;background:#facc15;"></div></div><div class="framework-pct" style="color:#facc15;">63%</div></div>
+        <div class="framework-row"><div class="fw-status" style="background:#f87171;"></div><div class="framework-name">HIPAA</div><div class="fw-bar"><div class="fw-bar-fill" style="width:58%;background:#f87171;"></div></div><div class="framework-pct" style="color:#f87171;">58%</div></div>
+      </div>
+    </div>
+    <div class="panel">
+      <div class="panel-header"><span class="panel-title">Critical Findings</span><span class="panel-action">get remediations ↗</span></div>
+      <div class="panel-body">
+        <div class="finding-item"><span class="sev-badge sev-crit">CRIT</span><div><div class="finding-text">Privileged access accounts lack MFA enforcement across 3 production systems</div><div class="finding-meta">IAM · Assigned to K. Osei · Due 08 Apr</div></div></div>
+        <div class="finding-item"><span class="sev-badge sev-crit">CRIT</span><div><div class="finding-text">Data retention policy unenforceable — S3 lifecycle rules missing on 2 buckets</div><div class="finding-meta">Data Gov · Unassigned · Overdue 6d</div></div></div>
+        <div class="finding-item"><span class="sev-badge sev-high">HIGH</span><div><div class="finding-text">Vendor XYZ Corp lacks annual penetration test evidence for 2025</div><div class="finding-meta">3rd Party · Assigned to M. Tran · Due 15 Apr</div></div></div>
+        <div class="finding-item"><span class="sev-badge sev-high">HIGH</span><div><div class="finding-text">Incident response playbook v3 not reviewed by CISO in 14 months</div><div class="finding-meta">Governance · Assigned to You · Due 20 Apr</div></div></div>
+        <div class="finding-item"><span class="sev-badge sev-med">MED</span><div><div class="finding-text">Employee security awareness training completion at 61% — target 90%</div><div class="finding-meta">Training · HR Owner · Due 30 Apr</div></div></div>
+      </div>
+    </div>
+    <div class="panel">
+      <div class="panel-header"><span class="panel-title">Control Health</span><span class="panel-action">view all ↗</span></div>
+      <div class="panel-body">
+        <div class="control-row"><div class="ctrl-icon ctrl-pass">✓</div><div class="ctrl-name">Encryption at rest (AES-256)</div><div class="ctrl-tag">CC6.1</div></div>
+        <div class="control-row"><div class="ctrl-icon ctrl-pass">✓</div><div class="ctrl-name">TLS 1.3 enforced on all endpoints</div><div class="ctrl-tag">CC6.7</div></div>
+        <div class="control-row"><div class="ctrl-icon ctrl-fail">✗</div><div class="ctrl-name">MFA on privileged accounts</div><div class="ctrl-tag">CC6.2</div></div>
+        <div class="control-row"><div class="ctrl-icon ctrl-pass">✓</div><div class="ctrl-name">SIEM log aggregation active</div><div class="ctrl-tag">CC7.2</div></div>
+        <div class="control-row"><div class="ctrl-icon ctrl-warn">!</div><div class="ctrl-name">Backup integrity testing</div><div class="ctrl-tag">A1.2</div></div>
+        <div class="control-row"><div class="ctrl-icon ctrl-fail">✗</div><div class="ctrl-name">Data classification labeling</div><div class="ctrl-tag">CC4.1</div></div>
+        <div class="control-row"><div class="ctrl-icon ctrl-pass">✓</div><div class="ctrl-name">Vulnerability scanning weekly</div><div class="ctrl-tag">CC7.1</div></div>
+        <div class="control-row"><div class="ctrl-icon ctrl-warn">!</div><div class="ctrl-name">Change management approvals</div><div class="ctrl-tag">CC8.1</div></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ══ ENTERPRISE RISK REGISTER + VENDOR RISK ══ -->
+  <div class="grid-2">
+    <div class="panel">
+      <div class="panel-header"><span class="panel-title">Enterprise Risk Register</span><span class="panel-action">full register ↗</span></div>
+      <div class="panel-body">
+        <div class="risk-item">
+          <div class="risk-num">R-01</div>
+          <div class="risk-body">
+            <div class="risk-title">Ransomware / Supply Chain Attack</div>
+            <div class="risk-desc">Third-party software dependency exploited, leading to data exfiltration or operational outage.</div>
+            <div class="risk-chips"><span class="chip chip-red">Likelihood: High</span><span class="chip chip-red">Impact: Critical</span><span class="chip chip-gray">Owner: CISO</span></div>
+          </div>
+          <div class="risk-score-pill" style="background:rgba(239,68,68,0.15);color:#f87171;">25</div>
+        </div>
+        <div class="risk-item">
+          <div class="risk-num">R-02</div>
+          <div class="risk-body">
+            <div class="risk-title">Regulatory Non-Compliance (GDPR / HIPAA)</div>
+            <div class="risk-desc">Gaps in data subject rights handling may trigger regulatory investigation or fines.</div>
+            <div class="risk-chips"><span class="chip chip-orange">Likelihood: Med</span><span class="chip chip-red">Impact: Critical</span><span class="chip chip-gray">Owner: DPO</span></div>
+          </div>
+          <div class="risk-score-pill" style="background:rgba(239,68,68,0.15);color:#f87171;">20</div>
+        </div>
+        <div class="risk-item">
+          <div class="risk-num">R-03</div>
+          <div class="risk-body">
+            <div class="risk-title">Insider Threat — Privileged Access Misuse</div>
+            <div class="risk-desc">Excessive standing privileges increase blast radius of insider or compromised accounts.</div>
+            <div class="risk-chips"><span class="chip chip-orange">Likelihood: Med</span><span class="chip chip-orange">Impact: High</span><span class="chip chip-gray">Owner: IAM Team</span></div>
+          </div>
+          <div class="risk-score-pill" style="background:rgba(249,115,22,0.15);color:#fb923c;">16</div>
+        </div>
+        <div class="risk-item">
+          <div class="risk-num">R-04</div>
+          <div class="risk-body">
+            <div class="risk-title">Cloud Misconfiguration Exposure</div>
+            <div class="risk-desc">Publicly accessible S3 buckets and misconfigured IAM roles create data exposure risk.</div>
+            <div class="risk-chips"><span class="chip chip-orange">Likelihood: Med</span><span class="chip chip-orange">Impact: High</span><span class="chip chip-gray">Owner: Cloud Sec</span></div>
+          </div>
+          <div class="risk-score-pill" style="background:rgba(249,115,22,0.15);color:#fb923c;">12</div>
+        </div>
+        <div class="risk-item">
+          <div class="risk-num">R-05</div>
+          <div class="risk-body">
+            <div class="risk-title">Business Continuity — Key Person Dependency</div>
+            <div class="risk-desc">Critical security functions concentrated in two engineers with no succession plan.</div>
+            <div class="risk-chips"><span class="chip chip-blue">Likelihood: Low</span><span class="chip chip-orange">Impact: High</span><span class="chip chip-gray">Owner: HR / CISO</span></div>
+          </div>
+          <div class="risk-score-pill" style="background:rgba(234,179,8,0.15);color:#facc15;">8</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="panel">
+      <div class="panel-header"><span class="panel-title">Vendor Risk Summary</span><span class="panel-action">full assessment ↗</span></div>
+      <div class="panel-body">
+        <div class="vendor-stats">
+          <div class="vendor-stat" style="background:rgba(239,68,68,0.08);border:0.5px solid rgba(239,68,68,0.2);">
+            <div class="vendor-stat-val" style="color:#f87171;">12</div>
+            <div class="vendor-stat-lbl" style="color:#f87171;">High Risk</div>
+          </div>
+          <div class="vendor-stat" style="background:rgba(249,115,22,0.08);border:0.5px solid rgba(249,115,22,0.2);">
+            <div class="vendor-stat-val" style="color:#fb923c;">19</div>
+            <div class="vendor-stat-lbl" style="color:#fb923c;">Medium</div>
+          </div>
+          <div class="vendor-stat" style="background:rgba(34,197,94,0.08);border:0.5px solid rgba(34,197,94,0.2);">
+            <div class="vendor-stat-val" style="color:#4ade80;">10</div>
+            <div class="vendor-stat-lbl" style="color:#4ade80;">Low Risk</div>
+          </div>
+        </div>
+        <div class="vendor-item"><div class="vendor-logo">AWS</div><div style="flex:1"><div class="vendor-name">Amazon Web Services</div><div class="vendor-tier">Tier 1 · Cloud Infrastructure</div></div><div class="vendor-bar"><div class="vendor-bar-fill" style="width:91%;background:#4ade80;"></div></div><div class="vendor-score" style="color:#4ade80;">91</div></div>
+        <div class="vendor-item"><div class="vendor-logo">SF</div><div style="flex:1"><div class="vendor-name">Salesforce</div><div class="vendor-tier">Tier 2 · CRM / Data Processor</div></div><div class="vendor-bar"><div class="vendor-bar-fill" style="width:82%;background:#4ade80;"></div></div><div class="vendor-score" style="color:#4ade80;">82</div></div>
+        <div class="vendor-item"><div class="vendor-logo">XY</div><div style="flex:1"><div class="vendor-name">XYZ Corp</div><div class="vendor-tier">Tier 1 · Payments / PCI Scope</div></div><div class="vendor-bar"><div class="vendor-bar-fill" style="width:54%;background:#fb923c;"></div></div><div class="vendor-score" style="color:#fb923c;">54</div></div>
+        <div class="vendor-item"><div class="vendor-logo">ZN</div><div style="flex:1"><div class="vendor-name">Zendesk</div><div class="vendor-tier">Tier 2 · Support / PHI Adjacent</div></div><div class="vendor-bar"><div class="vendor-bar-fill" style="width:67%;background:#facc15;"></div></div><div class="vendor-score" style="color:#facc15;">67</div></div>
+        <div class="vendor-item"><div class="vendor-logo">OK</div><div style="flex:1"><div class="vendor-name">Okta</div><div class="vendor-tier">Tier 1 · Identity Provider</div></div><div class="vendor-bar"><div class="vendor-bar-fill" style="width:88%;background:#4ade80;"></div></div><div class="vendor-score" style="color:#4ade80;">88</div></div>
+        <div class="vendor-item"><div class="vendor-logo">SN</div><div style="flex:1"><div class="vendor-name">Snowflake</div><div class="vendor-tier">Tier 1 · Data Warehouse</div></div><div class="vendor-bar"><div class="vendor-bar-fill" style="width:43%;background:#f87171;"></div></div><div class="vendor-score" style="color:#f87171;">43</div></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ══ CONTROL MAPPING + COVERAGE ══ -->
+  <div class="grid-2">
+    <div class="panel">
+      <div class="panel-header"><span class="panel-title">Control Mapping Indicator</span><span class="panel-action">export matrix ↗</span></div>
+      <div class="panel-body">
+        <div class="mapping-grid">
+          <div class="mapping-cell"><div class="mapping-fw">SOC 2</div><div class="mapping-count" style="color:#4ade80;">64</div><div class="mapping-sub">mapped controls</div></div>
+          <div class="mapping-cell"><div class="mapping-fw">ISO 27001</div><div class="mapping-count" style="color:#4ade80;">58</div><div class="mapping-sub">mapped controls</div></div>
+          <div class="mapping-cell"><div class="mapping-fw">NIST CSF</div><div class="mapping-count" style="color:#fb923c;">41</div><div class="mapping-sub">mapped controls</div></div>
+          <div class="mapping-cell"><div class="mapping-fw">PCI DSS</div><div class="mapping-count" style="color:#facc15;">33</div><div class="mapping-sub">mapped controls</div></div>
+          <div class="mapping-cell"><div class="mapping-fw">GDPR</div><div class="mapping-count" style="color:#fb923c;">27</div><div class="mapping-sub">mapped controls</div></div>
+          <div class="mapping-cell"><div class="mapping-fw">HIPAA</div><div class="mapping-count" style="color:#f87171;">19</div><div class="mapping-sub">mapped controls</div></div>
+        </div>
+        <div style="border-top:0.5px solid var(--border);padding-top:12px;">
+          <div class="scan-row"><span class="scan-name">Total unique controls</span><span class="scan-status" style="color:var(--text-secondary);">256</span></div>
+          <div class="scan-row"><span class="scan-name">Cross-framework overlap</span><span class="scan-status" style="color:#4ade80;">142 shared</span></div>
+          <div class="scan-row"><span class="scan-name">Unmapped gaps</span><span class="scan-status" style="color:#f87171;">34 controls</span></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="panel">
+      <div class="panel-header"><span class="panel-title">Control Coverage Metric</span><span class="panel-action">gap analysis ↗</span></div>
+      <div class="panel-body">
+        <div style="display:flex;align-items:center;gap:16px;margin-bottom:14px;padding-bottom:14px;border-bottom:0.5px solid var(--border);">
+          <svg width="78" height="78" viewBox="0 0 78 78" style="flex-shrink:0;">
+            <circle cx="39" cy="39" r="31" fill="none" stroke="var(--bg-secondary)" stroke-width="10"/>
+            <circle cx="39" cy="39" r="31" fill="none" stroke="#c084fc" stroke-width="10"
+              stroke-dasharray="194.8" stroke-dashoffset="42.9" stroke-linecap="round" transform="rotate(-90 39 39)"/>
+            <text x="39" y="36" text-anchor="middle" fill="var(--text-primary)" font-size="15" font-weight="700" font-family="DM Mono, monospace">78%</text>
+            <text x="39" y="49" text-anchor="middle" fill="var(--text-tertiary)" font-size="9" font-family="DM Mono, monospace">Coverage</text>
+          </svg>
+          <div>
+            <div style="font-size:12px;color:var(--text-secondary);line-height:1.6;">200 of 256 controls have verified coverage. 34 gaps and 22 partial mappings require remediation before next audit.</div>
+            <div style="display:flex;gap:6px;margin-top:8px;flex-wrap:wrap;">
+              <span style="font-size:10px;padding:2px 7px;border-radius:4px;background:rgba(192,132,252,0.12);color:#c084fc;font-family:'DM Mono',monospace;font-weight:600;">200 covered</span>
+              <span style="font-size:10px;padding:2px 7px;border-radius:4px;background:rgba(239,68,68,0.12);color:#f87171;font-family:'DM Mono',monospace;font-weight:600;">34 gaps</span>
+              <span style="font-size:10px;padding:2px 7px;border-radius:4px;background:rgba(234,179,8,0.12);color:#facc15;font-family:'DM Mono',monospace;font-weight:600;">22 partial</span>
+            </div>
+          </div>
+        </div>
+        <div class="coverage-bar-row"><div class="coverage-domain">Access Control</div><div class="coverage-pct-bar"><div class="coverage-pct-fill" style="width:94%;background:#4ade80;"></div></div><div class="coverage-pct-label" style="color:#4ade80;">94%</div></div>
+        <div class="coverage-bar-row"><div class="coverage-domain">Data Protection</div><div class="coverage-pct-bar"><div class="coverage-pct-fill" style="width:86%;background:#4ade80;"></div></div><div class="coverage-pct-label" style="color:#4ade80;">86%</div></div>
+        <div class="coverage-bar-row"><div class="coverage-domain">Incident Response</div><div class="coverage-pct-bar"><div class="coverage-pct-fill" style="width:72%;background:#fb923c;"></div></div><div class="coverage-pct-label" style="color:#fb923c;">72%</div></div>
+        <div class="coverage-bar-row"><div class="coverage-domain">Vendor Management</div><div class="coverage-pct-bar"><div class="coverage-pct-fill" style="width:61%;background:#facc15;"></div></div><div class="coverage-pct-label" style="color:#facc15;">61%</div></div>
+        <div class="coverage-bar-row"><div class="coverage-domain">Physical Security</div><div class="coverage-pct-bar"><div class="coverage-pct-fill" style="width:55%;background:#facc15;"></div></div><div class="coverage-pct-label" style="color:#facc15;">55%</div></div>
+        <div class="coverage-bar-row"><div class="coverage-domain">Business Continuity</div><div class="coverage-pct-bar"><div class="coverage-pct-fill" style="width:48%;background:#f87171;"></div></div><div class="coverage-pct-label" style="color:#f87171;">48%</div></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ══ EVIDENCE & CONTROL TESTING + FREQUENCY + DATA SOURCES ══ -->
+  <div class="grid-2">
+    <div class="panel">
+      <div class="panel-header"><span class="panel-title">Evidence &amp; Control Testing</span><span class="panel-action">upload evidence ↗</span></div>
+      <div class="panel-body">
+        <div class="evidence-stats">
+          <div class="evidence-stat" style="background:rgba(34,197,94,0.08);border:0.5px solid rgba(34,197,94,0.2);">
+            <div class="evidence-stat-val" style="color:#4ade80;">89</div>
+            <div class="evidence-stat-lbl" style="color:#4ade80;">Collected</div>
+          </div>
+          <div class="evidence-stat" style="background:rgba(234,179,8,0.08);border:0.5px solid rgba(234,179,8,0.2);">
+            <div class="evidence-stat-val" style="color:#facc15;">14</div>
+            <div class="evidence-stat-lbl" style="color:#facc15;">Pending</div>
+          </div>
+          <div class="evidence-stat" style="background:rgba(239,68,68,0.08);border:0.5px solid rgba(239,68,68,0.2);">
+            <div class="evidence-stat-val" style="color:#f87171;">6</div>
+            <div class="evidence-stat-lbl" style="color:#f87171;">Failed</div>
+          </div>
+          <div class="evidence-stat" style="background:rgba(126,184,247,0.08);border:0.5px solid rgba(126,184,247,0.2);">
+            <div class="evidence-stat-val" style="color:#7eb8f7;">23</div>
+            <div class="evidence-stat-lbl" style="color:#7eb8f7;">Manual</div>
+          </div>
+        </div>
+        <div class="evidence-item"><div class="evidence-icon ev-auto">A</div><div style="flex:1"><div class="evidence-name">SOC 2 CC6.1 — Encryption Logs</div><div class="evidence-meta">Auto · AWS CloudTrail</div></div><div class="evidence-age">2h ago</div></div>
+        <div class="evidence-item"><div class="evidence-icon ev-auto">A</div><div style="flex:1"><div class="evidence-name">PCI DSS 8.3 — MFA Enforcement Report</div><div class="evidence-meta">Auto · Okta SCIM</div></div><div class="evidence-age">6h ago</div></div>
+        <div class="evidence-item"><div class="evidence-icon ev-pending">!</div><div style="flex:1"><div class="evidence-name">HIPAA § 164.312 — Audit Log Review</div><div class="evidence-meta">Manual required · Awaiting L. Park</div></div><div class="evidence-age">Due 05 Apr</div></div>
+        <div class="evidence-item"><div class="evidence-icon ev-manual">M</div><div style="flex:1"><div class="evidence-name">ISO 27001 A.8.2 — Classification Policy Sign-off</div><div class="evidence-meta">Manual · Uploaded by A. Chen</div></div><div class="evidence-age">3d ago</div></div>
+        <div class="evidence-item"><div class="evidence-icon ev-fail">✗</div><div style="flex:1"><div class="evidence-name">NIST PR.DS-1 — Data-at-Rest Test</div><div class="evidence-meta">Test failed · Config drift detected</div></div><div class="evidence-age">1d ago</div></div>
+        <div class="evidence-item"><div class="evidence-icon ev-auto">A</div><div style="flex:1"><div class="evidence-name">GDPR Art. 32 — Vulnerability Scan Results</div><div class="evidence-meta">Auto · Tenable.io</div></div><div class="evidence-age">12h ago</div></div>
+      </div>
+    </div>
+
+    <div style="display:flex;flex-direction:column;gap:16px;">
+      <div class="panel">
+        <div class="panel-header"><span class="panel-title">Control Testing Frequency</span><span class="panel-action">schedule ↗</span></div>
+        <div class="panel-body">
+          <div class="freq-item"><div class="freq-name">Privileged access review</div><span class="freq-badge freq-cont">Continuous</span><div class="freq-last">2h ago</div></div>
+          <div class="freq-item"><div class="freq-name">Vulnerability scanning</div><span class="freq-badge freq-daily">Daily</span><div class="freq-last">01 Apr</div></div>
+          <div class="freq-item"><div class="freq-name">Encryption key rotation check</div><span class="freq-badge freq-weekly">Weekly</span><div class="freq-last">30 Mar</div></div>
+          <div class="freq-item"><div class="freq-name">Backup restoration test</div><span class="freq-badge freq-monthly">Monthly</span><div class="freq-last">01 Mar</div></div>
+          <div class="freq-item"><div class="freq-name">Phishing simulation</div><span class="freq-badge freq-monthly">Quarterly</span><div class="freq-last">15 Jan</div></div>
+          <div class="freq-item"><div class="freq-name">Penetration test</div><span class="freq-badge freq-monthly">Annual</span><div class="freq-last">Nov 2025</div></div>
+        </div>
+      </div>
+      <div class="panel">
+        <div class="panel-header"><span class="panel-title">Security Data Sources</span><span class="panel-action">manage ↗</span></div>
+        <div class="panel-body">
+          <div class="source-item"><div class="source-dot" style="background:#4ade80;"></div><div class="source-name">AWS CloudTrail</div><div class="source-type">Cloud Logs</div><div class="source-status" style="color:#4ade80;">LIVE</div></div>
+          <div class="source-item"><div class="source-dot" style="background:#4ade80;"></div><div class="source-name">Okta System Log</div><div class="source-type">Identity / IAM</div><div class="source-status" style="color:#4ade80;">LIVE</div></div>
+          <div class="source-item"><div class="source-dot" style="background:#4ade80;"></div><div class="source-name">Tenable.io</div><div class="source-type">Vuln Mgmt</div><div class="source-status" style="color:#4ade80;">LIVE</div></div>
+          <div class="source-item"><div class="source-dot" style="background:#4ade80;"></div><div class="source-name">Splunk SIEM</div><div class="source-type">Log Aggregation</div><div class="source-status" style="color:#4ade80;">LIVE</div></div>
+          <div class="source-item"><div class="source-dot" style="background:#facc15;"></div><div class="source-name">CrowdStrike EDR</div><div class="source-type">Endpoint</div><div class="source-status" style="color:#facc15;">DEGRADED</div></div>
+          <div class="source-item"><div class="source-dot" style="background:#f87171;"></div><div class="source-name">ServiceNow CMDB</div><div class="source-type">Asset Inventory</div><div class="source-status" style="color:#f87171;">OFFLINE</div></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ══ AUTOMATED EVIDENCE COLLECTION ══ -->
+  <div class="panel">
+    <div class="panel-header"><span class="panel-title">Automated Evidence Collection</span><span class="panel-action">configure integrations ↗</span></div>
+    <div class="panel-body">
+      <div class="auto-stats">
+        <div class="auto-stat"><div class="auto-stat-val" style="color:#4ade80;">847</div><div class="auto-stat-lbl">Evidence items collected this month</div></div>
+        <div class="auto-stat"><div class="auto-stat-val" style="color:#7eb8f7;">79%</div><div class="auto-stat-lbl">Automation rate vs manual</div></div>
+        <div class="auto-stat"><div class="auto-stat-val" style="color:#facc15;">14</div><div class="auto-stat-lbl">Active collection pipelines</div></div>
+      </div>
+      <div class="auto-integrations">
+        <div class="auto-int">
+          <div class="auto-int-header"><div style="width:8px;height:8px;border-radius:50%;background:#4ade80;flex-shrink:0;"></div><span class="auto-int-name">AWS Integration</span></div>
+          <div class="auto-int-desc">CloudTrail · Config · GuardDuty · IAM Access Analyzer</div>
+          <div class="auto-int-count" style="color:#4ade80;">312 items · Real-time</div>
+        </div>
+        <div class="auto-int">
+          <div class="auto-int-header"><div style="width:8px;height:8px;border-radius:50%;background:#4ade80;flex-shrink:0;"></div><span class="auto-int-name">Identity (Okta)</span></div>
+          <div class="auto-int-desc">MFA status · Access reviews · Login anomalies · Group membership</div>
+          <div class="auto-int-count" style="color:#4ade80;">198 items · Hourly</div>
+        </div>
+        <div class="auto-int">
+          <div class="auto-int-header"><div style="width:8px;height:8px;border-radius:50%;background:#4ade80;flex-shrink:0;"></div><span class="auto-int-name">Vuln Mgmt (Tenable)</span></div>
+          <div class="auto-int-desc">Scan results · CVSS scores · Patch status · Asset discovery</div>
+          <div class="auto-int-count" style="color:#4ade80;">247 items · Daily</div>
+        </div>
+        <div class="auto-int">
+          <div class="auto-int-header"><div style="width:8px;height:8px;border-radius:50%;background:#facc15;flex-shrink:0;"></div><span class="auto-int-name">HR / Training (Workday)</span></div>
+          <div class="auto-int-desc">Training completion · Onboarding · Background checks · Terminations</div>
+          <div class="auto-int-count" style="color:#facc15;">90 items · Partial sync</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ══ TREND + DISTRIBUTION ══ -->
+  <div class="grid-2-1">
+    <div class="panel">
+      <div class="panel-header"><span class="panel-title">Compliance Trend — Rolling 12 Months</span><span class="panel-action">forecast ↗</span></div>
+      <div class="panel-body">
+        <div class="chart-legend">
+          <span><span class="dot" style="background:#4ade80;"></span>SOC 2 Type II</span>
+          <span><span class="dot" style="background:#fb923c;"></span>NIST CSF 2.0</span>
+          <span><span class="dot" style="background:#7eb8f7;"></span>Overall Score</span>
+        </div>
+        <div style="position:relative;width:100%;height:180px;">
+          <canvas id="trendChart"></canvas>
+        </div>
+      </div>
+    </div>
+    <div class="panel">
+      <div class="panel-header"><span class="panel-title">Finding Distribution</span></div>
+      <div class="panel-body">
+        <div class="donut-wrap">
+          <svg width="90" height="90" viewBox="0 0 90 90" style="flex-shrink:0;">
+            <circle cx="45" cy="45" r="34" fill="none" stroke="#f87171" stroke-width="12" stroke-dasharray="213.6" stroke-dashoffset="0" transform="rotate(-90 45 45)"/>
+            <circle cx="45" cy="45" r="34" fill="none" stroke="#fb923c" stroke-width="12" stroke-dasharray="213.6" stroke-dashoffset="177" transform="rotate(-90 45 45)"/>
+            <circle cx="45" cy="45" r="34" fill="none" stroke="#facc15" stroke-width="12" stroke-dasharray="213.6" stroke-dashoffset="133" transform="rotate(175 45 45)"/>
+            <circle cx="45" cy="45" r="34" fill="none" stroke="#7eb8f7" stroke-width="12" stroke-dasharray="213.6" stroke-dashoffset="177" transform="rotate(155 45 45)"/>
+            <text x="45" y="50" text-anchor="middle" fill="var(--text-primary)" font-size="16" font-weight="700" font-family="DM Mono, monospace">24</text>
+          </svg>
+          <div class="donut-legend">
+            <div class="legend-item"><div class="legend-dot" style="background:#f87171;"></div><div class="legend-name">Critical</div><div class="legend-val" style="color:#f87171;">2</div></div>
+            <div class="legend-item"><div class="legend-dot" style="background:#fb923c;"></div><div class="legend-name">High</div><div class="legend-val" style="color:#fb923c;">7</div></div>
+            <div class="legend-item"><div class="legend-dot" style="background:#facc15;"></div><div class="legend-name">Medium</div><div class="legend-val" style="color:#facc15;">11</div></div>
+            <div class="legend-item"><div class="legend-dot" style="background:#7eb8f7;"></div><div class="legend-name">Low</div><div class="legend-val" style="color:#7eb8f7;">4</div></div>
+          </div>
+        </div>
+        <div style="border-top:0.5px solid var(--border);margin-top:14px;padding-top:10px;">
+          <div class="scan-row"><span class="scan-name">Next scheduled scan</span><span class="scan-status" style="color:var(--text-secondary);">04 Apr · 02:00 UTC</span></div>
+          <div class="scan-row"><span class="scan-name">External audit window</span><span class="scan-status" style="color:#fb923c;">14–18 Apr 2026</span></div>
+          <div class="scan-row"><span class="scan-name">Board report due</span><span class="scan-status" style="color:#facc15;">30 Apr 2026</span></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<script>
+  document.querySelectorAll('.nav-pill').forEach(btn => {
+    btn.addEventListener('click', function() {
+      document.querySelectorAll('.nav-pill').forEach(b => b.classList.remove('active'));
+      this.classList.add('active');
+    });
+  });
+
+  const months  = ['Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec','Jan','Feb','Mar'];
+  const soc2    = [78,79,81,82,83,84,86,87,89,90,91,92];
+  const nist    = [58,60,61,63,64,66,67,68,70,71,72,74];
+  const overall = [63,65,66,68,69,71,72,73,75,73,73,74];
+  const isDark  = window.matchMedia('(prefers-color-scheme: dark)').matches;
+  const gridColor  = isDark ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.06)';
+  const labelColor = isDark ? 'rgba(255,255,255,0.4)'  : 'rgba(0,0,0,0.38)';
+
+  new Chart(document.getElementById('trendChart'), {
+    type: 'line',
+    data: {
+      labels: months,
+      datasets: [
+        { label:'SOC 2', data:soc2, borderColor:'#4ade80', backgroundColor:'transparent', borderWidth:2, pointRadius:2.5, pointBackgroundColor:'#4ade80', tension:0.4 },
+        { label:'NIST',  data:nist, borderColor:'#fb923c', backgroundColor:'transparent', borderWidth:2, pointRadius:2.5, pointBackgroundColor:'#fb923c', tension:0.4 },
+        { label:'Overall', data:overall, borderColor:'#7eb8f7', backgroundColor:'rgba(126,184,247,0.08)', borderWidth:2.5, pointRadius:2.5, pointBackgroundColor:'#7eb8f7', tension:0.4, fill:true }
+      ]
+    },
+    options: {
+      responsive:true, maintainAspectRatio:false,
+      plugins:{ legend:{display:false}, tooltip:{mode:'index',intersect:false} },
+      scales:{
+        x:{ grid:{color:gridColor}, ticks:{color:labelColor, font:{size:11,family:'DM Mono'}} },
+        y:{ min:50, max:100, grid:{color:gridColor}, ticks:{color:labelColor, font:{size:11,family:'DM Mono'}, callback:v=>v+'%'} }
+      }
+    }
+  });
+</script>
+</body>
+</html>
